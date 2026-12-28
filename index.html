@@ -64,7 +64,10 @@
   button:disabled, button.main:disabled { background:var(--panel); border-color:var(--line); color:var(--dim); cursor:not-allowed; transform:none; }
   :focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
   .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-  .row input { flex:1; min-width:0; }
+  .keybox { position:relative; flex:1 1 260px; min-width:0; }
+  .keybox input { padding-right:48px; }
+  button.eye { position:absolute; top:0; right:0; width:44px; padding:0; border:0; border-radius:8px; background:transparent; color:var(--dim); }
+  button.eye:hover { color:var(--text); }
   .gap { margin-top:12px; }
   #chat:not(:empty) { margin-bottom:16px; }
   .msg { padding:12px 16px; border-radius:8px; margin-top:8px; white-space:pre-wrap; overflow-wrap:anywhere; background:var(--panel); }
@@ -88,6 +91,8 @@
   <symbol id="m-reflection" viewBox="0 0 24 24" fill-rule="evenodd"><path d="M24 12a5.718 5.718 0 1 1-11.437 0A5.718 5.718 0 0 1 24 12M5.718 6.282a5.718 5.718 0 1 0 0 11.436 5.718 5.718 0 0 0 0-11.436M10.31 12a4.591 4.591 0 1 1-9.182 0 4.591 4.591 0 0 1 9.182 0"></path></symbol>
   <symbol id="m-zai-org" viewBox="0 0 24 24" fill-rule="evenodd"><path d="M12.105 2L9.927 4.953H.653L2.83 2h9.276zM23.254 19.048L21.078 22h-9.242l2.174-2.952h9.244zM24 2L9.264 22H0L14.736 2H24z"></path></symbol>
   <symbol id="m-other" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /> <path d="m3.3 7 8.7 5 8.7-5" /> <path d="M12 22V12" /></g></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" /> <circle cx="12" cy="12" r="3" /></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" /> <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" /> <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" /> <path d="m2 2 20 20" /></symbol>
   <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" /> <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" /> <path d="M4 22h16" /> <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" /> <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" /> <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" /></symbol>
   <symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5" /> <path d="M9 8V2" /> <path d="M15 8V2" /> <path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z" /></symbol>
   <symbol id="i-send" viewBox="0 0 24 24"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z" /> <path d="m21.854 2.147-10.94 10.939" /></symbol>
@@ -113,7 +118,10 @@
     <form id="keyForm">
       <label for="key">The long key from my message (starts with v1.)</label>
       <div class="row">
-        <input id="key" type="password" autocomplete="off" spellcheck="false" required>
+        <div class="keybox">
+          <input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+          <button type="button" class="eye" id="eye" aria-label="Show key for 5 seconds" title="Show key for 5 seconds"><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg></button>
+        </div>
         <button class="main"><svg class="icon" aria-hidden="true"><use href="#i-plug"/></svg>Connect</button>
       </div>
     </form>
@@ -264,8 +272,19 @@ function status(text, bad) {
   $("keyStatus").classList.toggle("error", !!bad);
 }
 
+let hideTimer;
+function showKey(on) {
+  clearTimeout(hideTimer);
+  $("key").type = on ? "text" : "password";
+  $("eye").ariaLabel = $("eye").title = on ? "Hide key" : "Show key for 5 seconds";
+  $("eye").querySelector("use").setAttribute("href", on ? "#i-eye-off" : "#i-eye");
+  if (on) hideTimer = setTimeout(showKey, 5000, false);
+}
+$("eye").onclick = () => showKey($("key").type === "password");
+
 $("keyForm").onsubmit = async e => {
   e.preventDefault();
+  showKey(false);
   key = $("key").value.trim();
   $("keyCard").classList.remove("done");
   status("Connecting…");
