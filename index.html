@@ -72,6 +72,9 @@
   #chat:not(:empty) { margin-bottom:16px; }
   .msg { padding:12px 16px; border-radius:8px; margin-top:8px; white-space:pre-wrap; overflow-wrap:anywhere; background:var(--panel); }
   .msg.user { border:1px solid var(--accent); background:transparent; }
+  .usage { margin-top:20px; padding-top:16px; border-top:1px solid var(--line); }
+  .usage p { margin:0; }
+  #cost { margin-bottom:4px; font-variant-numeric:tabular-nums; }
   .error { color:var(--bad); }
   pre { margin:12px 0; padding:16px; background:var(--panel); border-radius:8px; overflow-x:auto; font-size:14px; }
   @media (max-width:640px) { .hero > div { grid-template-columns:minmax(0, 1fr); gap:16px; padding-block:24px; } .hero img { max-width:200px; margin:0 auto; } h1 { font-size:32px; } }
@@ -144,9 +147,12 @@
       <div class="row gap">
         <button class="main" id="send"><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg>Send</button>
         <button type="button" id="clear"><svg class="icon" aria-hidden="true"><use href="#i-trash-2"/></svg>Clear chat</button>
-        <span id="cost" class="dim"></span>
       </div>
     </form>
+    <div id="usage" class="usage" hidden>
+      <p id="cost"></p>
+      <p class="dim">Only counts chats sent from this page in this browser. Using your key in your own code isn’t included.</p>
+    </div>
   </section>
 
   <section>
@@ -183,7 +189,7 @@ thinkingmachines/Inkling-2-Small
 zai-org/GLM-5.3
 zai-org/GLM-5.3-Flash
 zai-org/GLM-5.4`.split("\n").map(id => ({ id }));
-let key = "", models = START, history = [], spent = 0, tab = "python";
+let key = "", models = START, history = [], slot = "", tab = "python";
 
 async function api(path, body) {
   let res;
@@ -259,6 +265,36 @@ console.log(data.choices[0].message.content);`,
   }[tab];
 }
 
+// Usage is kept per key in this browser. The slot name is a hash, so the key itself is never stored.
+const memory = {};
+async function slotFor(k) {
+  try {
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(k));
+    return "usage-" + [...new Uint8Array(hash)].slice(0, 8).map(b => b.toString(16).padStart(2, "0")).join("");
+  } catch { return "usage-unknown-key"; }
+}
+function readUsage(s) {
+  let u = memory[s];
+  try { u = JSON.parse(localStorage.getItem(s)) || u; } catch {}
+  return { n: 0, in: 0, out: 0, cost: 0, unpriced: 0, ...u };
+}
+function addUsage(s, m, usage = {}) {
+  const u = readUsage(s), i = usage.prompt_tokens || 0, o = usage.completion_tokens || 0;
+  const cost = i * rate(m, "prompt") + o * rate(m, "completion");
+  u.n++; u.in += i; u.out += o;
+  if (Number.isFinite(cost)) u.cost += cost; else u.unpriced++;
+  memory[s] = u;
+  try { localStorage.setItem(s, JSON.stringify(u)); } catch {}
+  showUsage();
+}
+function showUsage() {
+  $("usage").hidden = !key;
+  const u = readUsage(slot), f = n => n.toLocaleString("en");
+  $("cost").textContent = !u.n ? "Used on this page: nothing yet"
+    : `Used on this page: ${f(u.n)} ${u.n === 1 ? "message" : "messages"}, ${f(u.in + u.out)} tokens (${f(u.in)} in, ${f(u.out)} out), about $${u.cost.toFixed(u.cost < 0.01 ? 5 : 2)}`
+      + (u.unpriced ? `, plus ${f(u.unpriced)} with no listed price` : "");
+}
+
 function say(role, text) {
   const el = document.createElement("div");
   el.className = "msg " + role;
@@ -292,9 +328,11 @@ $("keyForm").onsubmit = async e => {
     const { data } = await api("models?verbose=true");
     models = data.filter(m => !/embedding/i.test(m.id)).sort((a, b) => a.id.localeCompare(b.id));
     showModels();
+    slot = await slotFor(key);
+    showUsage();
     $("keyCard").classList.add("done");
     status(`Connected. ${models.length} chat models available.`);
-  } catch (err) { key = ""; status(err.message, true); }
+  } catch (err) { key = ""; showUsage(); status(err.message, true); }
 };
 
 $("chatForm").onsubmit = async e => {
@@ -302,7 +340,7 @@ $("chatForm").onsubmit = async e => {
   if (!key) { status("Paste your key and press Connect first.", true); $("key").focus(); return; }
   const text = $("prompt").value.trim();
   if (!text) return;
-  const m = current(), chat = history;
+  const m = current(), chat = history, mySlot = slot;
   const mine = say("user", text), reply = say("assistant", "Thinking…");
   $("prompt").value = "";
   $("send").disabled = $("clear").disabled = true;
@@ -311,8 +349,7 @@ $("chatForm").onsubmit = async e => {
     const answer = r.choices?.[0]?.message?.content;
     reply.textContent = answer || "The model ran out of room before answering. Try a shorter question.";
     if (answer) chat.push({ role: "user", content: text }, { role: "assistant", content: answer });
-    spent += (r.usage?.prompt_tokens * rate(m, "prompt") + r.usage?.completion_tokens * rate(m, "completion")) || 0;
-    $("cost").textContent = `About $${spent.toFixed(5)} used on this page`;
+    addUsage(mySlot, m, r.usage);
   } catch (err) {
     reply.textContent = err.message;
     reply.classList.add("error");
