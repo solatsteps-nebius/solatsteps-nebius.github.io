@@ -12,7 +12,7 @@
    * floor: 0 FAIL · structural: none printed
    * built: the project · redesign: polish · v2.0.0 */
   /* Hallmark · dismissed 30b · every icon is Lucide; Feather is only named in Lucide's own licence credit */
-  :root { color-scheme: dark; --bg:#1c1c1e; --panel:#26262a; --line:#3b3b41; --text:#f4f4f5; --dim:#a8a8b0; --field:#7c7c86; --accent:#127a45; --accent-hover:#0e6739; --focus:#7ddcae; --bad:#ff9d94; --sky:#9edcff; --mint:#d3f8ee; --navy:#142b55; --font:system-ui, sans-serif; }
+  :root { color-scheme: dark; --bg:#1c1c1e; --panel:#26262a; --line:#3b3b41; --text:#f4f4f5; --dim:#a8a8b0; --field:#7c7c86; --accent:#127a45; --accent-hover:#0e6739; --done:#1b3a2a; --focus:#7ddcae; --bad:#ff9d94; --sky:#9edcff; --mint:#d3f8ee; --navy:#142b55; --font:system-ui, sans-serif; }
   * { box-sizing: border-box; }
   html, body { overflow-x:clip; }
   ::selection { background:var(--accent); color:var(--text); }
@@ -39,6 +39,9 @@
   textarea { resize:vertical; min-height:76px; }
   .icon { width:16px; height:16px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   .dim .icon { vertical-align:-2px; margin-right:8px; }
+  .tick { display:none; margin-left:8px; vertical-align:-2px; color:var(--focus); }
+  .done { border-color:var(--focus); background:linear-gradient(100deg, var(--done), transparent 85%); }
+  .done .tick { display:inline; }
   .logo { width:20px; height:20px; flex:none; fill:currentColor; }
   .pick { position:relative; }
   .pick > .logo { position:absolute; left:12px; top:12px; pointer-events:none; }
@@ -105,8 +108,8 @@
   </div>
 </header>
 <main>
-  <section>
-    <h2>1. Your key</h2>
+  <section id="keyCard">
+    <h2>1. Your key<svg class="icon tick" aria-hidden="true"><use href="#i-check"/></svg></h2>
     <form id="keyForm">
       <label for="key">The long key from my message (starts with v1.)</label>
       <div class="row">
@@ -264,11 +267,13 @@ function status(text, bad) {
 $("keyForm").onsubmit = async e => {
   e.preventDefault();
   key = $("key").value.trim();
+  $("keyCard").classList.remove("done");
   status("Connecting…");
   try {
     const { data } = await api("models?verbose=true");
     models = data.filter(m => !/embedding/i.test(m.id)).sort((a, b) => a.id.localeCompare(b.id));
     showModels();
+    $("keyCard").classList.add("done");
     status(`Connected. ${models.length} chat models available.`);
   } catch (err) { key = ""; status(err.message, true); }
 };
