@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="description" content="Test your Nebius Token Factory key, chat with a model and copy starter code.">
+<title>Our hackathon API: try it out</title>
+<style>
+  :root { color-scheme: dark; --bg:#1c1c1e; --panel:#26262a; --line:#3b3b41; --text:#f4f4f5; --dim:#a8a8b0; --field:#7c7c86; --accent:#584cf0; --accent-hover:#4b3fdc; --focus:#a39cff; --bad:#ff9d94; --font:system-ui, sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { overflow-x:clip; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 var(--font); }
+  main { max-width:820px; margin:0 auto; padding:32px 16px 64px; }
+  h1, h2 { text-wrap:balance; overflow-wrap:break-word; min-width:0; }
+  h1 { font-size:26px; margin:0 0 4px; }
+  h2 { font-size:18px; margin:0 0 12px; }
+  p { margin:0 0 12px; }
+  section > p:last-child { margin-bottom:0; }
+  .dim { color:var(--dim); font-size:14px; }
+  section { border:1px solid var(--line); border-radius:12px; padding:20px; margin-top:20px; }
+  label { display:block; font-size:14px; margin-bottom:8px; }
+  input, select, textarea { width:100%; padding:8px 12px; background:var(--panel); color:var(--text); border:1px solid var(--field); border-radius:8px; font:inherit; }
+  textarea { resize:vertical; min-height:76px; }
+  button { padding:8px 20px; border:1px solid var(--line); border-radius:99px; background:transparent; color:var(--text); font:inherit; cursor:pointer; }
+  button.main { background:var(--accent); border-color:var(--accent); }
+  button[aria-pressed=true] { background:var(--panel); border-color:var(--focus); }
+  button:hover { background:var(--panel); }
+  button.main:hover { background:var(--accent-hover); }
+  button:active { transform:translateY(1px); }
+  button:disabled, button.main:disabled { background:var(--panel); border-color:var(--line); color:var(--dim); cursor:not-allowed; transform:none; }
+  :focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .row input { flex:1; min-width:0; }
+  .gap { margin-top:12px; }
+  #chat:not(:empty) { margin-bottom:16px; }
+  .msg { padding:12px 16px; border-radius:8px; margin-top:8px; white-space:pre-wrap; overflow-wrap:anywhere; background:var(--panel); }
+  .msg.user { border:1px solid var(--accent); background:transparent; }
+  .error { color:var(--bad); }
+  pre { margin:12px 0; padding:16px; background:var(--panel); border-radius:8px; overflow-x:auto; font-size:14px; }
+  @media (max-width:480px) { #tabs button { padding-inline:12px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Our hackathon API</h1>
+  <p class="dim">Paste your key, pick a model and say hi. This page talks straight to the Nebius Token Factory API.</p>
+
+  <section>
+    <h2>1. Your key</h2>
+    <form id="keyForm">
+      <label for="key">The long key from my message (starts with v1.)</label>
+      <div class="row">
+        <input id="key" type="password" autocomplete="off" spellcheck="false" required>
+        <button class="main">Connect</button>
+      </div>
+    </form>
+    <p id="keyStatus" class="dim gap" role="status">Your key is only sent to Nebius. It isn’t saved, so you’ll paste it again next time.</p>
+  </section>
+
+  <section>
+    <h2>2. Pick a model</h2>
+    <label for="model">Model</label>
+    <select id="model"></select>
+    <p id="price" class="dim gap">Connect to see prices.</p>
+  </section>
+
+  <section>
+    <h2>3. Try it</h2>
+    <div id="chat" aria-live="polite"></div>
+    <form id="chatForm">
+      <label for="prompt">Your message</label>
+      <textarea id="prompt" required>Give me 3 fun app ideas for a weekend project.</textarea>
+      <div class="row gap">
+        <button class="main" id="send">Send</button>
+        <button type="button" id="clear">Clear chat</button>
+        <span id="cost" class="dim"></span>
+      </div>
+    </form>
+  </section>
+
+  <section>
+    <h2>4. Use it in your own code</h2>
+    <div class="row" id="tabs">
+      <button type="button" data-tab="python" aria-pressed="true">Python</button>
+      <button type="button" data-tab="js" aria-pressed="false">JavaScript</button>
+      <button type="button" data-tab="curl" aria-pressed="false">curl</button>
+    </div>
+    <pre><code id="code"></code></pre>
+    <button type="button" id="copy">Copy code</button>
+    <p class="dim gap">Don’t put your key in a public website or on GitHub, or anyone can spend your credits.</p>
+  </section>
+</main>
+
+<script>
+const BASE = "https://api.tokenfactory.nebius.com/v1/";
+const FALLBACK = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
+const $ = id => document.getElementById(id);
+// Shown before connecting; the live list and prices replace it on Connect.
+const START = `deepseek-ai/DeepSeek-V4-Pro-0813
+deepseek-ai/DeepSeek-V4.1-Flash-1017
+deepseek-ai/DeepSeek-V4.1-Flash-1017-fast
+meta-models/muse-spark-open
+moonshotai/Kimi-K3
+moonshotai/Kimi-K3.1-Pro
+nvidia/Nemotron-3_5-Lightning
+nvidia/Nemotron-3.5-Super-VL
+openai/gpt-oss-120b
+Qwen/Qwen3-30B-A3B-Instruct-2507
+Qwen/Qwen3.8-27B
+reflection/beam
+thinkingmachines/Inkling-2-Small
+zai-org/GLM-5.3
+zai-org/GLM-5.3-Flash
+zai-org/GLM-5.4`.split("\n").map(id => ({ id }));
+let key = "", models = START, history = [], spent = 0, tab = "python";
+
+async function api(path, body) {
+  let res;
+  try {
+    res = await fetch(BASE + path, {
+      method: body ? "POST" : "GET",
+      headers: { Authorization: "Bearer " + key, ...(body && { "Content-Type": "application/json" }) },
+      body: body && JSON.stringify(body),
+    });
+  } catch { throw new Error("Couldn’t reach Nebius. Check your internet and try again."); }
+  if (res.ok) return res.json();
+  if (res.status === 401 || res.status === 403) throw new Error("That key didn’t work. Check you copied all of it.");
+  if (res.status === 429) throw new Error("Too many requests right now. Wait a minute and try again.");
+  throw new Error("Nebius returned an error (" + res.status + "): " + (await res.text()).slice(0, 200));
+}
+
+const current = () => models.find(m => m.id === $("model").value) || models[0];
+const rate = (m, side) => Number(m.pricing?.[side]);
+
+function showModels() {
+  const picked = $("model").value, want = models.some(m => m.id === picked) ? picked : FALLBACK;
+  $("model").replaceChildren(...models.map(m => new Option(m.id.split("/").pop(), m.id, false, m.id === want)));
+  showModel();
+}
+
+function showModel() {
+  const m = current(), i = rate(m, "prompt") * 1e6, o = rate(m, "completion") * 1e6;
+  $("price").textContent = Number.isFinite(i + o)
+    ? `$${i.toFixed(2)} in / $${o.toFixed(2)} out, per 1 million tokens` : models === START ? "Connect to see prices." : "No price listed for this model.";
+  $("code").textContent = {
+    python: `# pip install openai
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="${BASE}",
+    api_key="YOUR_KEY",
+)
+r = client.chat.completions.create(
+    model="${m.id}",
+    messages=[{"role": "user", "content": "Hello!"}],
+)
+print(r.choices[0].message.content)`,
+    js: `// Run this on a server (Node), not in a public web page
+const res = await fetch("${BASE}chat/completions", {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+    Authorization: "Bearer YOUR_KEY",
+  },
+  body: JSON.stringify({
+    model: "${m.id}",
+    messages: [{ role: "user", content: "Hello!" }],
+  }),
+});
+const data = await res.json();
+console.log(data.choices[0].message.content);`,
+    curl: `curl ${BASE}chat/completions \\
+  -H "Authorization: Bearer YOUR_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model": "${m.id}", "messages": [{"role": "user", "content": "Hello!"}]}'`,
+  }[tab];
+}
+
+function say(role, text) {
+  const el = document.createElement("div");
+  el.className = "msg " + role;
+  el.textContent = text;
+  $("chat").append(el);
+  return el;
+}
+
+function status(text, bad) {
+  $("keyStatus").textContent = text;
+  $("keyStatus").classList.toggle("error", !!bad);
+}
+
+$("keyForm").onsubmit = async e => {
+  e.preventDefault();
+  key = $("key").value.trim();
+  status("Connecting…");
+  try {
+    const { data } = await api("models?verbose=true");
+    models = data.filter(m => !/embedding/i.test(m.id)).sort((a, b) => a.id.localeCompare(b.id));
+    showModels();
+    status(`Connected. ${models.length} chat models available.`);
+  } catch (err) { key = ""; status(err.message, true); }
+};
+
+$("chatForm").onsubmit = async e => {
+  e.preventDefault();
+  if (!key) { status("Paste your key and press Connect first.", true); $("key").focus(); return; }
+  const text = $("prompt").value.trim();
+  if (!text) return;
+  const m = current(), chat = history;
+  const mine = say("user", text), reply = say("assistant", "Thinking…");
+  $("prompt").value = "";
+  $("send").disabled = $("clear").disabled = true;
+  try {
+    const r = await api("chat/completions", { model: m.id, max_tokens: 4000, messages: [...chat, { role: "user", content: text }] });
+    const answer = r.choices?.[0]?.message?.content;
+    reply.textContent = answer || "The model ran out of room before answering. Try a shorter question.";
+    if (answer) chat.push({ role: "user", content: text }, { role: "assistant", content: answer });
+    spent += (r.usage?.prompt_tokens * rate(m, "prompt") + r.usage?.completion_tokens * rate(m, "completion")) || 0;
+    $("cost").textContent = `About $${spent.toFixed(5)} used on this page`;
+  } catch (err) {
+    reply.textContent = err.message;
+    reply.classList.add("error");
+    mine.remove();
+    $("prompt").value = text;
+  }
+  $("send").disabled = $("clear").disabled = false;
+};
+
+$("clear").onclick = () => { if (history.length && !confirm("Clear this chat? You can’t undo it.")) return; history = []; $("chat").replaceChildren(); };
+$("model").onchange = showModel;
+$("tabs").onclick = e => {
+  if (!e.target.dataset.tab) return;
+  tab = e.target.dataset.tab;
+  for (const b of $("tabs").children) b.setAttribute("aria-pressed", b === e.target);
+  showModel();
+};
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText($("code").textContent); $("copy").textContent = "Copied"; }
+  catch { getSelection().selectAllChildren($("code")); $("copy").textContent = "Selected, press Ctrl+C"; }
+  setTimeout(() => $("copy").textContent = "Copy code", 2000);
+};
+showModels();
+</script>
+</body>
+</html>
