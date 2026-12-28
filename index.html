@@ -5,12 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="description" content="Test your Nebius Token Factory key, chat with a model and copy starter code.">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-6 -6 36 36' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='-6' y='-6' width='36' height='36' rx='8' fill='%23584cf0' stroke='none'/%3E%3Cpath d='M12 22v-5' /%3E %3Cpath d='M9 8V2' /%3E %3Cpath d='M15 8V2' /%3E %3Cpath d='M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z' /%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-6 -6 36 36' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='-6' y='-6' width='36' height='36' rx='8' fill='%23127a45' stroke='none'/%3E%3Cpath d='M12 22v-5' /%3E %3Cpath d='M9 8V2' /%3E %3Cpath d='M15 8V2' /%3E %3Cpath d='M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z' /%3E%3C/svg%3E">
 <title>Our hackathon API: try it out</title>
 <style>
-  :root { color-scheme: dark; --bg:#1c1c1e; --panel:#26262a; --line:#3b3b41; --text:#f4f4f5; --dim:#a8a8b0; --field:#7c7c86; --accent:#584cf0; --accent-hover:#4b3fdc; --focus:#a39cff; --bad:#ff9d94; --sky:#9edcff; --mint:#d3f8ee; --navy:#142b55; --font:system-ui, sans-serif; }
+  /* Hallmark · checked: 2026-12-28 · genre: playful (inferred) · shape: app screen
+   * floor: 0 FAIL · structural: none printed
+   * built: the project · redesign: polish · v2.0.0 */
+  /* Hallmark · dismissed 30b · every icon is Lucide; Feather is only named in Lucide's own licence credit */
+  :root { color-scheme: dark; --bg:#1c1c1e; --panel:#26262a; --line:#3b3b41; --text:#f4f4f5; --dim:#a8a8b0; --field:#7c7c86; --accent:#127a45; --accent-hover:#0e6739; --focus:#7ddcae; --bad:#ff9d94; --sky:#9edcff; --mint:#d3f8ee; --navy:#142b55; --font:system-ui, sans-serif; }
   * { box-sizing: border-box; }
   html, body { overflow-x:clip; }
+  ::selection { background:var(--accent); color:var(--text); }
   body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 var(--font); }
   main { max-width:820px; margin:0 auto; padding:12px 16px 64px; }
   .hero { --focus:var(--navy); --dim:var(--navy); background:linear-gradient(160deg, var(--sky), var(--mint)); color:var(--navy); }
@@ -19,22 +24,22 @@
   .hero p:last-child { margin:0; }
   h1, h2 { text-wrap:balance; overflow-wrap:break-word; min-width:0; }
   h1 { font-size:40px; line-height:1.1; margin:0 0 16px; }
-  .why { display:flex; gap:12px; max-width:65ch; text-wrap:pretty; }
+  .why { max-width:65ch; text-wrap:pretty; }
   a { color:var(--focus); text-underline-offset:3px; }
   a:hover { text-decoration-thickness:2px; }
   a:active { opacity:.8; }
-  .why .icon { width:20px; height:20px; margin-top:2px; color:var(--focus); }
+  .why .icon { width:20px; height:20px; margin-right:8px; vertical-align:-4px; }
   h2 { font-size:18px; margin:0 0 12px; }
   p { margin:0 0 12px; }
   section > p:last-child { margin-bottom:0; }
   .dim { color:var(--dim); font-size:14px; }
   section { border:1px solid var(--line); border-radius:12px; padding:20px; margin-top:20px; }
   label { display:block; font-size:14px; margin-bottom:8px; }
-  input, select, textarea { width:100%; padding:8px 12px; background:var(--panel); color:var(--text); border:1px solid var(--field); border-radius:8px; font:inherit; }
+  input, select, textarea { min-height:44px; caret-color:var(--focus); width:100%; padding:8px 12px; background:var(--panel); color:var(--text); border:1px solid var(--field); border-radius:8px; font:inherit; }
   textarea { resize:vertical; min-height:76px; }
   .icon { width:16px; height:16px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   .dim .icon { vertical-align:-2px; margin-right:8px; }
-  button { display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:8px 20px; border:1px solid var(--line); border-radius:99px; background:transparent; color:var(--text); font:inherit; cursor:pointer; }
+  button { min-height:44px; white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:8px 20px; border:1px solid var(--line); border-radius:99px; background:transparent; color:var(--text); font:inherit; cursor:pointer; }
   button.main { background:var(--accent); border-color:var(--accent); }
   button[aria-pressed=true] { background:var(--panel); border-color:var(--focus); }
   button:hover { background:var(--panel); }
@@ -50,7 +55,7 @@
   .msg.user { border:1px solid var(--accent); background:transparent; }
   .error { color:var(--bad); }
   pre { margin:12px 0; padding:16px; background:var(--panel); border-radius:8px; overflow-x:auto; font-size:14px; }
-  @media (max-width:640px) { .hero > div { grid-template-columns:minmax(0, 1fr); gap:16px; padding-block:24px; } .hero img { max-width:260px; margin:0 auto; } h1 { font-size:32px; } }
+  @media (max-width:640px) { .hero > div { grid-template-columns:minmax(0, 1fr); gap:16px; padding-block:24px; } .hero img { max-width:200px; margin:0 auto; } h1 { font-size:32px; } }
   @media (max-width:480px) { #tabs button { padding-inline:12px; } }
 </style>
 </head>
@@ -117,7 +122,7 @@
       <button type="button" data-tab="js" aria-pressed="false">JavaScript</button>
       <button type="button" data-tab="curl" aria-pressed="false">curl</button>
     </div>
-    <pre><code id="code"></code></pre>
+    <pre tabindex="0" aria-label="Starter code"><code id="code"></code></pre>
     <button type="button" id="copy"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span id="copyText">Copy code</span></button>
     <p class="dim gap"><svg class="icon" aria-hidden="true"><use href="#i-triangle-alert"/></svg>Don’t put your key in a public website or on GitHub, or anyone can spend your credits.</p>
   </section>
